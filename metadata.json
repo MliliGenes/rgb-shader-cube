@@ -1,0 +1,5 @@
+{
+  "name": "RGB Shader Cube",
+  "description": "A 2x2x2 three.js cube utilizing custom shaders to map vertex positions smoothly onto fragment RGB colors.",
+  "requestFramePermissions": []
+}
