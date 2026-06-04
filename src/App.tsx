@@ -25,7 +25,15 @@ const fragmentShader = `
   }
 `;
 
-function ColorCube({ position, dims }: { position: [number, number, number], dims: [number, number, number] }) {
+const SHAPES = [
+  'Box', 'Sphere', 'Cone', 'Cylinder', 
+  'Torus', 'TorusKnot', 'Dodecahedron', 
+  'Icosahedron', 'Octahedron', 'Tetrahedron'
+] as const;
+
+type ShapeType = typeof SHAPES[number];
+
+function ColorShape({ type, position, dims }: { type: ShapeType, position: [number, number, number], dims: [number, number, number] }) {
   const meshRef = useRef<THREE.Mesh>(null);
 
   // We removed the rotation logic so the cube remains stationary
@@ -36,18 +44,41 @@ function ColorCube({ position, dims }: { position: [number, number, number], dim
   //   }
   // });
 
-  // Calculate the uniform vector based on our dimensions so the colors map accurately as sizes scale
   const uniforms = useMemo(() => ({
     uDims: { value: new THREE.Vector3(dims[0], dims[1], dims[2]) }
   }), []);
 
   useEffect(() => {
-    uniforms.uDims.value.set(dims[0], dims[1], dims[2]);
-  }, [dims, uniforms]);
+    let ux = dims[0], uy = dims[1], uz = dims[2];
+    const size = dims[0];
+    
+    if (type === 'Sphere' || type === 'Dodecahedron' || type === 'Icosahedron' || type === 'Octahedron' || type === 'Tetrahedron') {
+      ux = uy = uz = size; 
+    } else if (type === 'Cylinder' || type === 'Cone') {
+      ux = uz = size; 
+      uy = dims[1];   
+    } else if (type === 'Torus' || type === 'TorusKnot') {
+      ux = uy = size * 1.5;
+      uz = size * 0.5;
+    }
+    
+    uniforms.uDims.value.set(ux, uy, uz);
+  }, [dims, type, uniforms]);
+
+  const size = dims[0];
 
   return (
     <mesh ref={meshRef} position={position}>
-      <boxGeometry args={dims} />
+      {type === 'Box' && <boxGeometry args={dims} />}
+      {type === 'Sphere' && <sphereGeometry args={[size / 2, 32, 32]} />}
+      {type === 'Cone' && <coneGeometry args={[size / 2, dims[1], 32]} />}
+      {type === 'Cylinder' && <cylinderGeometry args={[size / 2, size / 2, dims[1], 32]} />}
+      {type === 'Torus' && <torusGeometry args={[size / 2, size / 8, 16, 100]} />}
+      {type === 'TorusKnot' && <torusKnotGeometry args={[size / 2, size / 6, 100, 16]} />}
+      {type === 'Dodecahedron' && <dodecahedronGeometry args={[size / 2]} />}
+      {type === 'Icosahedron' && <icosahedronGeometry args={[size / 2]} />}
+      {type === 'Octahedron' && <octahedronGeometry args={[size / 2]} />}
+      {type === 'Tetrahedron' && <tetrahedronGeometry args={[size / 2]} />}
       <shaderMaterial
         vertexShader={vertexShader}
         fragmentShader={fragmentShader}
@@ -117,6 +148,7 @@ function Slider({ label, value, min, max, step = 0.1, onChange }: { label: strin
 }
 
 export default function App() {
+  const [shape, setShape] = useState<ShapeType>('Box');
   const [cubeDims, setCubeDims] = useState<[number, number, number]>([2, 2, 2]);
   const [cubePos, setCubePos] = useState<[number, number, number]>([0, 0, 0]);
   const [camPos, setCamPos] = useState<[number, number, number]>([0, 0, 8]);
@@ -139,7 +171,28 @@ export default function App() {
       {/* Floating Control Overlay */}
       <div className="absolute left-6 top-6 w-80 bg-neutral-950/80 backdrop-blur-xl p-6 rounded-2xl border border-neutral-800/80 text-white z-20 shadow-2xl flex flex-col gap-6 max-h-[calc(100vh-3rem)] overflow-y-auto custom-scrollbar">
         <div>
-          <h2 className="text-[10px] font-bold tracking-[0.2em] text-neutral-500 uppercase mb-4">Cube Dimensions</h2>
+          <h2 className="text-[10px] font-bold tracking-[0.2em] text-neutral-500 uppercase mb-4">Shape Type</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {SHAPES.map((s) => (
+              <button
+                key={s}
+                onClick={() => setShape(s)}
+                className={`px-2 py-1.5 text-[8px] font-bold tracking-wider uppercase rounded border transition-colors ${
+                  shape === s 
+                    ? 'bg-white text-black border-white' 
+                    : 'bg-neutral-900/50 text-neutral-400 border-neutral-700/50 hover:bg-neutral-800'
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="w-full h-px bg-neutral-800/60" />
+
+        <div>
+          <h2 className="text-[10px] font-bold tracking-[0.2em] text-neutral-500 uppercase mb-4">Shape Dimensions</h2>
           <Slider label="Scale X" value={cubeDims[0]} min={0.5} max={10} onChange={(v) => setCubeDims([v, cubeDims[1], cubeDims[2]])} />
           <Slider label="Scale Y" value={cubeDims[1]} min={0.5} max={10} onChange={(v) => setCubeDims([cubeDims[0], v, cubeDims[2]])} />
           <Slider label="Scale Z" value={cubeDims[2]} min={0.5} max={10} onChange={(v) => setCubeDims([cubeDims[0], cubeDims[1], v])} />
@@ -148,7 +201,7 @@ export default function App() {
         <div className="w-full h-px bg-neutral-800/60" />
 
         <div>
-          <h2 className="text-[10px] font-bold tracking-[0.2em] text-neutral-500 uppercase mb-4">Cube Position</h2>
+          <h2 className="text-[10px] font-bold tracking-[0.2em] text-neutral-500 uppercase mb-4">Shape Position</h2>
           <Slider label="Offset X" value={cubePos[0]} min={-10} max={10} onChange={(v) => setCubePos([v, cubePos[1], cubePos[2]])} />
           <Slider label="Offset Y" value={cubePos[1]} min={-10} max={10} onChange={(v) => setCubePos([cubePos[0], v, cubePos[2]])} />
           <Slider label="Offset Z" value={cubePos[2]} min={-10} max={10} onChange={(v) => setCubePos([cubePos[0], cubePos[1], v])} />
@@ -169,7 +222,7 @@ export default function App() {
         <Canvas camera={{ position: [0, 0, 8] }}>
           <CameraController camPos={camPos} setCamPos={setCamPos} sliderActionRef={sliderActionRef} />
           <gridHelper args={[30, 30, '#333333', '#1f1f1f']} position={[0, 0, 0]} />
-          <ColorCube position={cubePos} dims={cubeDims} />
+          <ColorShape type={shape} position={cubePos} dims={cubeDims} />
         </Canvas>
       </div>
       
